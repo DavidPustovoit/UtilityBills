@@ -12,8 +12,7 @@ public static class VersionInfo
     /// Повертає версію збірки без суфікса коміту.
     /// </summary>
     /// <returns>Рядок семантичної версії.</returns>
-    public static string Current()
-    {
+    public static string Current() {
         var assembly = typeof(VersionInfo).Assembly;
         var attribute = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
         string raw = attribute?.InformationalVersion ?? "0.0.0";
