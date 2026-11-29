@@ -495,3 +495,5 @@ coverage/
 appsettings.Local.json
 **/*.secrets.json
 .env
+
+coveragereport/

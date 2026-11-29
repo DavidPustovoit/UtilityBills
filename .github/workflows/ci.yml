@@ -2,41 +2,40 @@ name: CI
 
 on:
   push:
-    branches: [ main, 'feature/**' ]
+    branches: [ main, ci-demo ]
   pull_request:
     branches: [ main ]
 
 jobs:
-  quality:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Отримати код
+      - name: Отримання коду
         uses: actions/checkout@v4
 
-      - name: Установити .NET 8 і .NET 10
+      - name: Встановлення .NET 8
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: '8.0.x'
 
-      - name: Відновити залежності
+      - name: Відновлення залежностей
         run: dotnet restore
 
       - name: Перевірка форматування
         run: dotnet format --verify-no-changes --no-restore
 
       - name: Складання Release з аналізаторами
-        run: dotnet build -c Release --no-restore
+        run: dotnet build -c Release --no-restore -warnaserror
 
-      - name: Тести й покриття
+      - name: Тести й перевірка порогу покриття (70 %)
         run: >
           dotnet test -c Release --no-restore
           /p:CollectCoverage=true
           /p:CoverletOutputFormat=cobertura
-          /p:Threshold=60 /p:ThresholdType=line
+          /p:Threshold=70
+          /p:ThresholdType=line
 
-      - name: Зберегти звіт про покриття
+      - name: Публікація звіту про покриття
         if: always()
         uses: actions/upload-artifact@v4
         with:
