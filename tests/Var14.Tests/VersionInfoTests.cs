@@ -12,6 +12,6 @@ public class VersionInfoTests
         string actual = VersionInfo.Current();
 
         // Assert
-        Assert.Equal("0.8.0", actual);
+        Assert.Equal("1.0.0", actual);
     }
 }

@@ -46,7 +46,7 @@
   * **3а.** Поточний показник менший за попередній або введено нечислове значення — система показує повідомлення про помилку вводу та пропонує повторити введення.
   * **5а.** Обраний рахунок уже виставлено, оплачено чи скасовано (не в стані чернетки) — система забороняє додавання, пише запис `Warning` і повідомляє користувача.
 * **Постумова:** у чернетці рахунку з'явилася нова позиція з обсягом споживання, зміни збережено.
-* **Правила й тести:** розділ 1.5; `RecordMeterReading_ValidReadings_AddsBillLineToDraft`, `RecordMeterReading_CurrentLessThanPrevious_ReturnsValidationError`, `RecordMeterReading_NonDraftBill_ThrowsDomainRuleException`.
+* **Правила й тести:** розділ 1.5; `RecordMeterReading_ValidReadings_AddsBillLineToDraft`, `ParseMeterReading_InvalidInput_ReturnsFailure`, `RecordMeterReading_NonDraftBill_ThrowsDomainRuleException`.
 
 ### UC-02. Нарахувати платіж і виставити рахунок
 * **Дійова особа:** оператор розрахункового відділу.
@@ -78,7 +78,7 @@
   * **1а.** Рахунок не знайдено — повідомлення про відсутність документа, запис `Warning`.
   * **2а.** Перехід заборонено таблицею станів (наприклад, оплата чернетки `Draft` або скасування вже оплаченого `Paid`) — операція відхиляється, генерується виняток домену, до журналу пишеться `Warning`.
 * **Постумова:** стан рахунку відповідає новому етапу життєвого циклу, дату операції збережено.
-* **Правила й тести:** таблиця розділу 1.5; `PayBill_IssuedBill_ChangesStatusToPaid`, `PayBill_DraftBill_ThrowsDomainRuleException`, `CancelBill_PaidBill_ThrowsDomainRuleException`, `ArchiveBill_PaidBill_ChangesStatusToArchived`.
+* **Правила й тести:** таблиця розділу 1.5; `PayBill_IssuedBill_ChangesStatusToPaid`, `Pay_DraftBill_ThrowsDomainRuleException`, `Cancel_PaidBill_ThrowsDomainRuleException`, `ArchiveBill_PaidBill_UsesClockDateAndChangesStatusToArchived`.
 
 ### UC-04. Знайти рахунки за критеріями
 * **Дійова особа:** оператор.
@@ -109,7 +109,7 @@
   * **2а.** Некоректний формат періоду або порожній номер будинку — повторний запит вводу без падіння.
   * **3а.** У вказаному будинку немає абонентів або немає рахунків за період — система формує коректну шапку звіту з позначкою про відсутність записів і загальним підсумком `0,00 грн`.
 * **Постумова:** сформовано текстову таблицю звіту; стан даних не змінюється.
-* **Правила й тести:** `BuildBuildingReport_NoBills_ReturnsZeroTotalReport`, `BuildBuildingReport_SingleRecord_ReturnsFormattedRow`, `BuildBuildingReport_MultipleRecords_SortedByApartmentAndCorrectSum`.
+* **Правила й тести:** `BuildBuildingReport_NoBills_ReturnsZeroTotalReport`, `BuildBuildingReport_SingleRecord_ReturnsFormattedRow`, `BuildBuildingReport_MultipleRecords_SortedByApartmentAndCorrectSum`, `RecordMeterReading_ValidReadings_AddsBillLineToDraft`.
 
 ### UC-06. Зберегти та завантажити дані у файл JSON
 * **Дійова особа:** оператор або адміністратор.
