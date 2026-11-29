@@ -47,7 +47,7 @@ dotnet_diagnostic.SA1101.severity = none
 dotnet_diagnostic.SA1200.severity = none
 # приватні поля іменуємо з _, як прийнято в .NET
 dotnet_diagnostic.SA1309.severity = none
-# XML-документація не потрібна
+# Повна XML-документація публічного API контролюється через CS1591
 dotnet_diagnostic.SA0001.severity = none
 dotnet_diagnostic.SA1600.severity = warning
 dotnet_diagnostic.SA1601.severity = none

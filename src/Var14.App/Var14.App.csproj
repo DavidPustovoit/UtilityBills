@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Var14.Core\Var14.Core.csproj" />
+    <ProjectReference Include="..\Var14.Application\Var14.Application.csproj" />
+    <ProjectReference Include="..\Var14.Infrastructure\Var14.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
