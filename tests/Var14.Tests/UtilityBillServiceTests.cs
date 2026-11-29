@@ -1,68 +1,179 @@
 using System;
-using Microsoft.Extensions.Logging.Abstractions;
-using Var14.Core.Domain;
-using Var14.Core.Services;
+using Var14.Application.Pricing;
+using Var14.Application.Services;
+using Var14.Domain;
 using Xunit;
 
 namespace Var14.Tests;
 
 public class UtilityBillServiceTests
 {
-    [Fact]
-    public void CalculateTotal_TwoLines_SumsPricesFromPolicy()
+    private static readonly DateOnly FixedDate = new(2026, 11, 29);
+
+    private static (
+        UtilityBillService Service,
+        FakeUtilityBillRepository Bills,
+        RecordingAppLogger Logger) CreateSut()
     {
-        // Arrange
-        var repository = new FakeUtilityBillRepository();
-        var bill = new UtilityBill(7, "SUB-1", new DateOnly(2026, 1, 1));
-        bill.AddLine(new BillLine("Вода", 10, 30m));
-        bill.AddLine(new BillLine("Газ", 5, 8m));
+        var bills = new FakeUtilityBillRepository();
+        var subscribers = new FakeSubscriberRepository();
+        subscribers.Seed(new Subscriber("SUB-001", "Абонент 1", new Address("10А", 1), PrivilegeCategory.None));
+        subscribers.Seed(new Subscriber("SUB-002", "Абонент 2", new Address("10А", 2), PrivilegeCategory.Privileged));
 
+        var tariffs = new FakeTariffCatalog();
+        tariffs.Seed(new ServiceTariff("ELEC", "Електроенергія", "кВт·год", 10m));
+
+        var clock = new FixedClock(FixedDate);
+        var logger = new RecordingAppLogger();
         var service = new UtilityBillService(
-            repository,
-            new StubPricingPolicy(25m),
-            NullLogger<UtilityBillService>.Instance);
+            bills,
+            subscribers,
+            tariffs,
+            new TieredPrivilegePricingPolicy(),
+            clock,
+            logger);
 
-        // Act
-        decimal actual = service.CalculateTotal(bill);
-
-        // Assert
-        Assert.Equal(50m, actual);
+        return (service, bills, logger);
     }
 
     [Fact]
-    public void RegisterBill_ValidBill_StoresAndSavesOnce()
+    public void RecordMeterReading_ValidReadings_AddsBillLineToDraft()
     {
         // Arrange
-        var repository = new FakeUtilityBillRepository();
-        var service = new UtilityBillService(
-            repository,
-            new StubPricingPolicy(1m),
-            NullLogger<UtilityBillService>.Instance);
-        var bill = new UtilityBill(1, "SUB-1", new DateOnly(2026, 1, 1));
-        bill.AddLine(new BillLine("Вода", 1, 5m));
+        var (service, bills, logger) = CreateSut();
+        var reading = new MeterReading("ELEC", 100m, 150m, FixedDate);
 
         // Act
-        service.RegisterBill(bill);
+        var result = service.RecordMeterReading("SUB-001", reading);
 
         // Assert
-        Assert.NotNull(repository.GetById(1));
-        Assert.Equal(1, repository.AddCalls);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, bills.AddCalls);
+        Assert.Equal(1, bills.SaveCalls);
+        Assert.Single(result.Value!.Lines);
+        Assert.Equal(50m, result.Value.Lines[0].Volume);
+        Assert.Contains(logger.Entries, e => e.Level == "Information" && e.Scenario == "UC-01");
     }
 
     [Fact]
-    public void LoadBill_UnknownId_ReturnsNull()
+    public void RecordMeterReading_UnknownSubscriber_ReturnsFailureAndLogsWarning()
     {
         // Arrange
-        var repository = new FakeUtilityBillRepository();
-        var service = new UtilityBillService(
-            repository,
-            new StubPricingPolicy(1m),
-            NullLogger<UtilityBillService>.Instance);
+        var (service, _, logger) = CreateSut();
+        var reading = new MeterReading("ELEC", 10m, 20m, FixedDate);
 
         // Act
-        var actual = service.LoadBill(999);
+        var result = service.RecordMeterReading("SUB-999", reading);
 
         // Assert
-        Assert.Null(actual);
+        Assert.False(result.IsSuccess);
+        Assert.Contains(logger.Entries, e => e.Level == "Warning" && e.Scenario == "UC-01");
+    }
+
+    [Fact]
+    public void RecordMeterReading_UnknownTariff_ReturnsFailure()
+    {
+        // Arrange
+        var (service, _, _) = CreateSut();
+        var reading = new MeterReading("UNKNOWN", 10m, 20m, FixedDate);
+
+        // Act
+        var result = service.RecordMeterReading("SUB-001", reading);
+
+        // Assert
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public void RecordMeterReading_NonDraftBill_ThrowsDomainRuleException()
+    {
+        // Arrange
+        var (service, _, _) = CreateSut();
+        var reading = new MeterReading("ELEC", 10m, 20m, FixedDate);
+        var draft = service.RecordMeterReading("SUB-001", reading).Value!;
+        service.IssueAndCalculateBill(draft.Id);
+
+        // Act & Assert
+        Assert.Throws<DomainRuleException>(
+            () => service.RecordMeterReadingForBill(draft.Id, reading));
+    }
+
+    [Fact]
+    public void IssueAndCalculateBill_ValidDraft_SetsIssuedAndAppliesPolicy()
+    {
+        // Arrange
+        var (service, bills, _) = CreateSut();
+        var reading = new MeterReading("ELEC", 0m, 120m, FixedDate);
+        var draft = service.RecordMeterReading("SUB-002", reading).Value!;
+
+        // Act
+        var result = service.IssueAndCalculateBill(draft.Id);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(UtilityBillStatus.Issued, result.Value!.Status);
+        Assert.Equal(975.00m, result.Value.TotalAmount);
+        Assert.Equal(2, bills.SaveCalls);
+    }
+
+    [Fact]
+    public void IssueAndCalculateBill_EmptyDraft_ThrowsDomainRuleException()
+    {
+        // Arrange
+        var (service, bills, _) = CreateSut();
+        bills.Add(new UtilityBill(10, "SUB-001", FixedDate));
+
+        // Act & Assert
+        var ex = Assert.Throws<DomainRuleException>(() => service.IssueAndCalculateBill(10));
+        Assert.Equal("bill.empty", ex.Rule);
+    }
+
+    [Fact]
+    public void IssueAndCalculateBill_AlreadyIssued_ThrowsDomainRuleException()
+    {
+        // Arrange
+        var (service, _, _) = CreateSut();
+        var reading = new MeterReading("ELEC", 0m, 50m, FixedDate);
+        var bill = service.RecordMeterReading("SUB-001", reading).Value!;
+        service.IssueAndCalculateBill(bill.Id);
+
+        // Act & Assert
+        Assert.Throws<DomainRuleException>(() => service.IssueAndCalculateBill(bill.Id));
+    }
+
+    [Fact]
+    public void PayBill_IssuedBill_ChangesStatusToPaid()
+    {
+        // Arrange
+        var (service, _, _) = CreateSut();
+        var reading = new MeterReading("ELEC", 0m, 50m, FixedDate);
+        var bill = service.RecordMeterReading("SUB-001", reading).Value!;
+        service.IssueAndCalculateBill(bill.Id);
+
+        // Act
+        var result = service.PayBill(bill.Id);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(UtilityBillStatus.Paid, result.Value!.Status);
+    }
+
+    [Fact]
+    public void ArchiveBill_PaidBill_UsesClockDateAndChangesStatusToArchived()
+    {
+        // Arrange
+        var (service, _, _) = CreateSut();
+        var reading = new MeterReading("ELEC", 0m, 50m, FixedDate);
+        var bill = service.RecordMeterReading("SUB-001", reading).Value!;
+        service.IssueAndCalculateBill(bill.Id);
+        service.PayBill(bill.Id);
+
+        // Act
+        var result = service.ArchiveBill(bill.Id);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(FixedDate, result.Value!.ArchivedAt);
+        Assert.Equal(UtilityBillStatus.Archived, result.Value.Status);
     }
 }

@@ -1,4 +1,4 @@
-using Var14.Core;
+using Var14.Application;
 using Xunit;
 
 namespace Var14.Tests;
@@ -6,10 +6,10 @@ namespace Var14.Tests;
 public class VersionInfoTests
 {
     [Fact]
-    public void Current_ReturnsVersionFromBuildProps()
+    public void Current_AssemblyVersion_ReturnsVersionFromBuildProps()
     {
         // Arrange & Act
-        var actual = VersionInfo.Current();
+        string actual = VersionInfo.Current();
 
         // Assert
         Assert.Equal("0.8.0", actual);
