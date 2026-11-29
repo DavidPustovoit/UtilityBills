@@ -1,63 +1,72 @@
 using System;
-using Microsoft.Extensions.Logging;
-using Var14.Core;
-using Var14.Core.Abstractions;
-using Var14.Core.Domain;
-using Var14.Core.Pricing;
-using Var14.Core.Services;
-using Var14.Core.Storage;
+using System.IO;
+using System.Text;
+using Var14.Application.Abstractions;
+using Var14.Application.Pricing;
+using Var14.Application.Services;
+using Var14.Infrastructure.Logging;
+using Var14.Infrastructure.Storage;
+using Var14.Infrastructure.Time;
 
-Console.WriteLine($"Var14 v{VersionInfo.Current()}");
+namespace Var14.App;
 
-using var factory = LoggerFactory.Create(builder =>
+internal static class Program
 {
-    builder.AddSimpleConsole(options =>
+    private static void Main()
     {
-        options.TimestampFormat = "HH:mm:ss ";
-        options.IncludeScopes = true;
-    });
-    builder.SetMinimumLevel(LogLevel.Debug);
-});
+        Console.OutputEncoding = Encoding.UTF8;
+        Console.InputEncoding = Encoding.UTF8;
 
-var logger = factory.CreateLogger<UtilityBillService>();
+        string dataDir = ResolveDataDirectory();
+        IClock clock = new SystemClock();
+        IAppLogger logger = new FileAppLogger(Path.Combine(dataDir, "app.log"), clock);
+        IUtilityBillRepository billRepo = new JsonUtilityBillRepository(
+            Path.Combine(dataDir, "bills.json"),
+            logger);
+        ISubscriberRepository subscriberRepo = new JsonSubscriberRepository(
+            Path.Combine(dataDir, "subscribers.json"));
+        ITariffCatalog tariffCatalog = new JsonTariffCatalog(
+            Path.Combine(dataDir, "tariffs.json"));
+        IPricingPolicy pricing = new TieredPrivilegePricingPolicy();
 
-// Викликаємо 'new' для створення логіки
-IUtilityBillRepository repository = new InMemoryUtilityBillRepository();
-IPricingPolicy pricing = new DiscountPricingPolicy(0.10m); // Даємо 10% знижки
+        var billService = new UtilityBillService(
+            billRepo,
+            subscriberRepo,
+            tariffCatalog,
+            pricing,
+            clock,
+            logger);
+        var reportService = new BuildingReportService(billRepo, subscriberRepo, logger);
 
-var service = new UtilityBillService(repository, pricing, logger);
-
-using var auditLog = new FileAuditLog("audit.log");
-
-// Створюємо рахунок і додаємо позиції
-var bill = new UtilityBill(1, "SUB-777", DateOnly.FromDateTime(DateTime.Today));
-
-Console.WriteLine("Введіть дані послуги:");
-while (true)
-{
-    Console.Write("Назва послуги: ");
-    string? name = Console.ReadLine();
-
-    Console.Write("Об'єм (наприклад, 10,5): ");
-    string? volume = Console.ReadLine();
-
-    Console.Write("Тариф: ");
-    string? price = Console.ReadLine();
-
-    var parsed = BillLineParser.Parse(name ?? "", volume ?? "", price ?? "");
-
-    if (!parsed.IsSuccess)
-    {
-        Console.WriteLine($"\nПОМИЛКА ВВОДУ: {parsed.Error}. Спробуйте ще раз.\n");
-        continue;
+        var menu = new ConsoleMenu(
+            billService,
+            reportService,
+            subscriberRepo,
+            tariffCatalog,
+            clock);
+        menu.Run();
     }
 
-    bill.AddLine(parsed.Value!);
+    private static string ResolveDataDirectory()
+    {
+        string currentCandidate = Path.Combine(Directory.GetCurrentDirectory(), "data");
+        if (Directory.Exists(currentCandidate))
+        {
+            return currentCandidate;
+        }
 
-    break;
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            string candidate = Path.Combine(directory.FullName, "data");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            directory = directory.Parent;
+        }
+
+        return currentCandidate;
+    }
 }
-
-service.RegisterBill(bill);
-Console.WriteLine($"\nСума до сплати: {service.CalculateTotal(bill):0.00} грн");
-
-auditLog.Write("Рахунок успішно розраховано", bill.Id);

@@ -1,0 +1,8 @@
+[
+  { "code": "ELEC", "name": "Електроенергія", "unit": "кВт·год", "baseRate": 4.32 },
+  { "code": "WATER", "name": "Холодне водопостачання", "unit": "м3", "baseRate": 30.38 },
+  { "code": "HOTW", "name": "Гаряче водопостачання", "unit": "м3", "baseRate": 97.89 },
+  { "code": "GAS", "name": "Природний газ", "unit": "м3", "baseRate": 7.96 },
+  { "code": "HEAT", "name": "Централізоване опалення", "unit": "Гкал", "baseRate": 1654.41 },
+  { "code": "MAINT", "name": "Утримання будинку", "unit": "м2", "baseRate": 12.50 }
+]

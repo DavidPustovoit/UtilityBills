@@ -1,0 +1,82 @@
+[
+  {
+    "id": 1,
+    "subscriberId": "SUB-001",
+    "createdAt": "2026-11-05",
+    "status": "Paid",
+    "totalAmount": 345.60,
+    "lines": [
+      { "serviceCode": "ELEC", "serviceName": "Електроенергія", "volume": 80, "baseTariff": 4.32 }
+    ]
+  },
+  {
+    "id": 2,
+    "subscriberId": "SUB-002",
+    "createdAt": "2026-11-06",
+    "status": "Issued",
+    "totalAmount": 421.20,
+    "lines": [
+      { "serviceCode": "ELEC", "serviceName": "Електроенергія", "volume": 120, "baseTariff": 4.32 }
+    ]
+  },
+  {
+    "id": 3,
+    "subscriberId": "SUB-003",
+    "createdAt": "2026-11-08",
+    "status": "Archived",
+    "totalAmount": 182.28,
+    "lines": [
+      { "serviceCode": "WATER", "serviceName": "Холодне водопостачання", "volume": 12, "baseTariff": 30.38 }
+    ]
+  },
+  {
+    "id": 4,
+    "subscriberId": "SUB-004",
+    "createdAt": "2026-11-10",
+    "status": "Draft",
+    "totalAmount": 0.00,
+    "lines": [
+      { "serviceCode": "GAS", "serviceName": "Природний газ", "volume": 45, "baseTariff": 7.96 }
+    ]
+  },
+  {
+    "id": 5,
+    "subscriberId": "SUB-005",
+    "createdAt": "2026-11-12",
+    "status": "Cancelled",
+    "totalAmount": 0.00,
+    "lines": [
+      { "serviceCode": "WATER", "serviceName": "Холодне водопостачання", "volume": 10, "baseTariff": 30.38 }
+    ]
+  },
+  {
+    "id": 6,
+    "subscriberId": "SUB-011",
+    "createdAt": "2026-11-14",
+    "status": "Issued",
+    "totalAmount": 1044.75,
+    "lines": [
+      { "serviceCode": "GAS", "serviceName": "Природний газ", "volume": 150, "baseTariff": 7.96 }
+    ]
+  },
+  {
+    "id": 7,
+    "subscriberId": "SUB-012",
+    "createdAt": "2026-11-16",
+    "status": "Paid",
+    "totalAmount": 2136.03,
+    "lines": [
+      { "serviceCode": "HEAT", "serviceName": "Централізоване опалення", "volume": 2.5, "baseTariff": 1654.41 }
+    ]
+  },
+  {
+    "id": 8,
+    "subscriberId": "SUB-022",
+    "createdAt": "2026-11-20",
+    "status": "Issued",
+    "totalAmount": 750.00,
+    "lines": [
+      { "serviceCode": "MAINT", "serviceName": "Утримання будинку", "volume": 60, "baseTariff": 12.50 }
+    ]
+  }
+]
